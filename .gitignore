@@ -12,4 +12,6 @@ htmlcov/
 dist/
 build/
 .DS_Store
-skillalign.zip
+skill
+.env.local
+.env
