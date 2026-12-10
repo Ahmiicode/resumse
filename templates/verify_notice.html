@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Verify Your Email — SkillAlign{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#F7F6FC] text-[#17152F] flex items-center justify-center px-4 py-10">
+  <div class="w-full max-w-md">
+    <a href="/" class="flex items-center justify-center gap-2.5 mb-8">
+      <span class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#5421D6] to-[#7652EA] text-white flex items-center justify-center shadow-sm">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+          <rect width="20" height="14" x="2" y="6" rx="2"></rect>
+        </svg>
+      </span>
+      <span class="font-display text-xl font-bold tracking-tight text-[#19134F]">
+        Skill<span class="text-[#5421D6]">Align</span>
+      </span>
+    </a>
+
+    <div class="bg-white border border-[#E9E5F2] rounded-2xl shadow-sm p-8">
+      {% if resend_form %}
+        <h1 class="text-2xl font-bold text-[#19134F] mb-1">Resend verification email</h1>
+        <p class="text-sm text-[#524F6A] mb-6">Enter your email and we'll send a new verification link.</p>
+
+        <form method="post" action="{{ url_for('auth.resend_verification_submit') }}" class="space-y-4">
+          <div>
+            <label for="email" class="block text-sm font-medium text-[#17152F] mb-1.5">Email address</label>
+            <input
+              id="email" name="email" type="email" required autocomplete="email"
+              class="w-full px-4 py-2.5 rounded-xl border border-[#E9E5F2] bg-[#F7F6FC] text-sm text-[#17152F] focus:outline-none focus:ring-2 focus:ring-[#5421D6]/40 focus:border-[#5421D6]"
+              placeholder="you@example.com"
+            />
+          </div>
+          <button type="submit" class="w-full mt-2 px-5 py-3 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-[0_8px_20px_rgba(84,33,214,0.22)] hover:brightness-105 transition-all">
+            Resend link
+          </button>
+        </form>
+        <p class="mt-6 text-center text-sm text-[#524F6A]">
+          <a href="{{ url_for('auth.login_form') }}" class="font-semibold text-[#5421D6] hover:underline">Back to Log In</a>
+        </p>
+
+      {% elif already_verified %}
+        <h1 class="text-2xl font-bold text-[#19134F] mb-1">Already verified</h1>
+        <p class="text-sm text-[#524F6A] mb-6">This email is already verified — you can log in now.</p>
+        <a href="{{ url_for('auth.login_form') }}" class="inline-flex items-center justify-center w-full px-5 py-3 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-[0_8px_20px_rgba(84,33,214,0.22)] hover:brightness-105 transition-all">
+          Go to Log In
+        </a>
+
+      {% elif email_sent %}
+        <h1 class="text-2xl font-bold text-[#19134F] mb-1">Verify your email</h1>
+        <p class="text-sm text-[#524F6A] mb-6">
+          We've sent a verification link to <strong>{{ email }}</strong>. Your account will be activated after you open that link. It expires in 24 hours. Check your spam folder if you don't see it.
+        </p>
+        <a href="{{ url_for('auth.login_form') }}" class="inline-flex items-center justify-center w-full px-5 py-3 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-[0_8px_20px_rgba(84,33,214,0.22)] hover:brightness-105 transition-all">
+          Back to Log In
+        </a>
+
+      {% elif email_error %}
+        <h1 class="text-2xl font-bold text-[#19134F] mb-1">Email could not be sent</h1>
+        <p class="text-sm text-[#524F6A] mb-4">Your signup for <strong>{{ email }}</strong> is still pending. Your account will only be activated after you verify the email address.</p>
+        <div class="mb-6 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-sm text-amber-800">
+          {{ email_error }} Check that the email address is correct, then try resending the verification email.
+        </div>
+        <a href="{{ url_for('auth.resend_verification_form') }}" class="inline-flex items-center justify-center w-full px-5 py-3 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-sm hover:brightness-105 transition-all">
+          Resend verification email
+        </a>
+        <a href="{{ url_for('auth.login_form') }}" class="block mt-4 text-center text-sm font-semibold text-[#5421D6] hover:underline">Back to Log In</a>
+
+      {% else %}
+        <h1 class="text-2xl font-bold text-[#19134F] mb-1">Check your email</h1>
+        <p class="text-sm text-[#524F6A] mb-6">If an account exists for <strong>{{ email }}</strong>, a verification link has been sent.</p>
+        <a href="{{ url_for('auth.login_form') }}" class="inline-flex items-center justify-center w-full px-5 py-3 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-[0_8px_20px_rgba(84,33,214,0.22)] hover:brightness-105 transition-all">
+          Back to Log In
+        </a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

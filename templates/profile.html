@@ -1,0 +1,107 @@
+
+{% extends "base.html" %}
+
+{% block title %}My Profile — SkillAlign{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-[#F7F6FC] text-[#17152F] px-4 sm:px-6 lg:px-8 py-10">
+  <div class="max-w-4xl mx-auto">
+
+    <!-- Back to Dashboard Button -->
+    <div class="mb-6">
+      <a href="/dashboard"
+         class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#E9E5F2] text-[#5421D6] text-sm font-semibold shadow-sm hover:bg-[#F3F0FF] transition-all">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2"
+             stroke-linecap="round" stroke-linejoin="round">
+          <path d="M19 12H5"></path>
+          <path d="M12 19l-7-7 7-7"></path>
+        </svg>
+        Back to Dashboard
+      </a>
+    </div>
+
+    <!-- Account card -->
+    <div class="bg-white border border-[#E9E5F2] rounded-2xl p-6 shadow-sm mb-8">
+      <div class="flex items-center gap-4">
+        <span class="w-16 h-16 rounded-full bg-gradient-to-br from-[#5421D6] to-[#7652EA] text-white flex items-center justify-center text-2xl font-bold shrink-0">
+          {{ (g.user.name or "?")[0]|upper }}
+        </span>
+        <div class="min-w-0">
+          <h1 class="text-xl font-bold text-[#19134F] truncate">{{ g.user.name }}</h1>
+          <p class="text-sm text-[#524F6A] truncate">{{ g.user.email }}</p>
+          {% if g.user.createdAt %}
+          <p class="text-xs text-[#857FA0] mt-1">Member since {{ g.user.createdAt.strftime("%b %d, %Y") }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Recent scans -->
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="text-lg font-bold text-[#19134F]">Your Uploaded Resumes</h2>
+      <a href="/dashboard?section=scanner" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-sm hover:brightness-105 transition-all whitespace-nowrap">
+        New Scan
+      </a>
+    </div>
+
+    <p class="text-sm text-[#524F6A] mb-4">Your {{ scans|length }} most recent resume analyses.</p>
+
+    {% if scans %}
+    <div class="space-y-4">
+      {% for scan in scans %}
+      <div class="bg-white border border-[#E9E5F2] rounded-2xl p-5 shadow-sm">
+        <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
+          <div>
+            <p class="font-semibold text-[#19134F]">{{ scan.fileName }}</p>
+            <p class="text-xs text-[#857FA0] mt-0.5">
+              {{ scan.fileType }} &middot; {{ scan.analyzedAt.strftime("%b %d, %Y %I:%M %p") if scan.analyzedAt else "" }}
+            </p>
+          </div>
+          <span class="shrink-0 px-3 py-1.5 rounded-lg text-sm font-bold
+            {% if scan.overallScore >= 80 %}bg-green-50 text-green-700
+            {% elif scan.overallScore >= 65 %}bg-blue-50 text-blue-700
+            {% elif scan.overallScore >= 45 %}bg-amber-50 text-amber-700
+            {% else %}bg-red-50 text-red-700{% endif %}">
+            {{ scan.overallScore }}% — {{ scan.interpretation.label if scan.interpretation else "" }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-sm mb-3">
+          <div>
+            <span class="block text-[#857FA0] text-xs">Skill Coverage</span>
+            <span class="font-semibold text-[#17152F]">{{ scan.skillCoverage }}%</span>
+          </div>
+          <div>
+            <span class="block text-[#857FA0] text-xs">TF-IDF Similarity</span>
+            <span class="font-semibold text-[#17152F]">{{ scan.cosineSimilarity }}%</span>
+          </div>
+          <div>
+            <span class="block text-[#857FA0] text-xs">Matched Skills</span>
+            <span class="font-semibold text-[#17152F]">{{ scan.matchedSkills|length }}</span>
+          </div>
+        </div>
+
+        {% if scan.matchedSkills %}
+        <div class="flex flex-wrap gap-1.5">
+          {% for skill in scan.matchedSkills[:8] %}
+          <span class="px-2.5 py-1 rounded-lg bg-[#F3F0FF] text-[#5421D6] text-xs font-medium">{{ skill }}</span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+
+    {% else %}
+    <div class="bg-white border border-[#E9E5F2] rounded-2xl p-10 text-center">
+      <p class="text-[#524F6A]">You haven't scanned any resumes yet.</p>
+      <a href="/dashboard?section=scanner" class="inline-flex items-center justify-center mt-4 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-sm hover:brightness-105 transition-all">
+        Run your first scan
+      </a>
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endblock %}
