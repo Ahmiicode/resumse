@@ -52,6 +52,10 @@ Required Qualifications:
       title: 'Analysis Results',
       subtitle: 'Detailed matching score, skill gaps, industry, experience, and education analysis',
     },
+    history: {
+      title: 'History',
+      subtitle: 'Reopen or delete your 5 most recent resume analyses',
+    },
     'how-it-works': {
       title: 'How It Works',
       subtitle: 'Explore the PyMuPDF, spaCy, and scikit-learn matching pipeline',
@@ -193,6 +197,8 @@ Required Qualifications:
 
     closeMobileDrawer();
     window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (activeSection === 'history' && typeof loadHistory === 'function') loadHistory();
   }
 
   if (collapseBtn && desktopSidebar) {
@@ -1208,8 +1214,10 @@ Required Qualifications:
         // Used by the PDF export in dashboard.html.
         window.SkillAlignLatestAnalysis = data;
 
+        setHistoryBanner(false);
         renderAnalysisData(data);
         switchSection('results');
+        loadHistory({ silent: true });
       } catch (error) {
         console.error('SkillAlign analysis error:', error);
 
@@ -1233,9 +1241,266 @@ Required Qualifications:
   // downloads may both start from the same button.
 
   // ---------------------------------------------------------
+  // HISTORY (last 5 analyses, stored per user in the database)
+  // ---------------------------------------------------------
+
+  const HISTORY_LIMIT = 5;
+  const historyListEl = $('history-list');
+  const historyLoadingEl = $('history-loading');
+  const historyEmptyEl = $('history-empty');
+  const historyErrorEl = $('history-error');
+  const historyBannerEl = $('history-view-banner');
+  const deleteModal = $('history-delete-modal');
+  const deleteConfirmBtn = $('history-delete-confirm');
+  const deleteCancelBtn = $('history-delete-cancel');
+  const deleteErrorEl = $('history-delete-error');
+
+  let historyItems = [];
+  let pendingDeleteId = null;
+  let lastFocusedBeforeModal = null;
+
+  function setHistoryBanner(show) {
+    if (!historyBannerEl) return;
+    historyBannerEl.classList.toggle('hidden', !show);
+    historyBannerEl.classList.toggle('flex', show);
+  }
+
+  function showHistoryError(message) {
+    if (!historyErrorEl) return;
+    historyErrorEl.textContent = message || '';
+    historyErrorEl.classList.toggle('hidden', !message);
+  }
+
+  function scoreTone(score) {
+    if (score >= 80) return { chip: 'bg-[#E8F8F1] text-[#14532D] border-[#C6EEDB]', dot: 'bg-[#16A66A]' };
+    if (score >= 65) return { chip: 'bg-[#F3F0FF] text-[#5421D6] border-[#E2DAFC]', dot: 'bg-[#5421D6]' };
+    if (score >= 45) return { chip: 'bg-[#FFF8E6] text-[#92400E] border-[#FDE9B8]', dot: 'bg-[#D97706]' };
+    return { chip: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]', dot: 'bg-[#DC2626]' };
+  }
+
+  function escapeAttr(value) {
+    return escapeHtml(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+
+  function formatHistoryDate(iso) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString([], {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  function renderHistory() {
+    if (!historyListEl) return;
+
+    historyLoadingEl?.classList.add('hidden');
+
+    const count = historyItems.length;
+    setText('history-count-badge', `${count} / ${HISTORY_LIMIT} saved`);
+
+    historyEmptyEl?.classList.toggle('hidden', count > 0);
+    historyListEl.classList.toggle('hidden', count === 0);
+
+    historyListEl.innerHTML = historyItems
+      .map((item) => {
+        const score = Math.round(Number(item.overallScore) || 0);
+        const tone = scoreTone(score);
+        const label = item.interpretationLabel || 'Analysis Complete';
+        const meta = [item.fileType, item.fileSizeBytes ? formatBytes(item.fileSizeBytes) : '', formatHistoryDate(item.analyzedAt)]
+          .filter(Boolean)
+          .join(' · ');
+        const id = escapeAttr(item.id);
+
+        return `
+          <li class="rounded-2xl bg-white border border-[#E9E5F2] p-5 shadow-[0_8px_24px_rgba(25,19,79,0.03)] hover:border-[#CFC4F7] transition-colors">
+            <div class="flex flex-col md:flex-row md:items-center gap-4 md:gap-6">
+              <div class="flex items-center gap-4 min-w-0 flex-1">
+                <div class="shrink-0 w-16 h-16 rounded-2xl border ${tone.chip} flex flex-col items-center justify-center">
+                  <span class="font-display text-xl font-extrabold leading-none tabular-nums">${score}%</span>
+                  <span class="mt-1 text-[10px] font-semibold uppercase tracking-wide opacity-80">Match</span>
+                </div>
+                <div class="min-w-0">
+                  <p class="font-display text-base font-bold text-[#17152F] truncate" title="${escapeAttr(item.fileName)}">${escapeHtml(item.fileName)}</p>
+                  <p class="mt-0.5 text-xs text-[#77758C] truncate">${escapeHtml(meta)}</p>
+                  <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border ${tone.chip} font-semibold">
+                      <span class="w-1.5 h-1.5 rounded-full ${tone.dot}"></span>${escapeHtml(label)}
+                    </span>
+                    <span class="px-2.5 py-1 rounded-lg bg-[#E8F8F1] text-[#14532D] font-semibold">${Number(item.matchedCount) || 0} matched</span>
+                    <span class="px-2.5 py-1 rounded-lg bg-[#FFF4E8] text-[#9A3412] font-semibold">${Number(item.missingCount) || 0} missing</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-3 shrink-0 md:w-auto w-full">
+                <button type="button" data-history-view="${id}"
+                  class="flex-1 md:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-[0_6px_16px_rgba(84,33,214,0.22)] hover:brightness-105 transition-all cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+                  <span>View</span>
+                </button>
+                <button type="button" data-history-delete="${id}" data-name="${escapeAttr(item.fileName)}"
+                  class="flex-1 md:flex-none inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C] text-sm font-semibold hover:bg-[#FEE2E2] hover:border-[#FCA5A5] transition-colors cursor-pointer">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          </li>
+        `;
+      })
+      .join('');
+  }
+
+  async function loadHistory({ silent = false } = {}) {
+    if (!historyListEl) return;
+
+    if (!silent) {
+      showHistoryError('');
+      if (!historyItems.length) {
+        historyLoadingEl?.classList.remove('hidden');
+        historyEmptyEl?.classList.add('hidden');
+        historyListEl.classList.add('hidden');
+      }
+    }
+
+    try {
+      const response = await fetch('/api/history', { headers: { Accept: 'application/json' } });
+      if (response.status === 401) {
+        window.location.href = '/login?next=/dashboard';
+        return;
+      }
+      const data = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(data?.error || 'Could not load your history.');
+
+      historyItems = asArray(data?.items);
+      renderHistory();
+    } catch (error) {
+      historyLoadingEl?.classList.add('hidden');
+      if (!silent) showHistoryError(error instanceof Error ? error.message : 'Could not load your history.');
+    }
+  }
+
+  async function viewHistoryItem(id, button) {
+    showHistoryError('');
+    const label = button?.querySelector('span');
+    const originalLabel = label?.textContent;
+    if (button) button.disabled = true;
+    if (label) label.textContent = 'Opening…';
+
+    try {
+      const response = await fetch(`/api/history/${encodeURIComponent(id)}`, {
+        headers: { Accept: 'application/json' },
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data) throw new Error(data?.error || 'Could not open this analysis.');
+
+      latestAnalysis = data;
+      window.SkillAlignLatestAnalysis = data; // keeps Export Report working
+      setHistoryBanner(true);
+      renderAnalysisData(data);
+      switchSection('results');
+    } catch (error) {
+      showHistoryError(error instanceof Error ? error.message : 'Could not open this analysis.');
+      loadHistory({ silent: true });
+    } finally {
+      if (button) button.disabled = false;
+      if (label && originalLabel) label.textContent = originalLabel;
+    }
+  }
+
+  function openDeleteModal(id, name) {
+    if (!deleteModal) return;
+    pendingDeleteId = id;
+    lastFocusedBeforeModal = document.activeElement;
+    setText('history-delete-name', name || 'This analysis');
+    deleteErrorEl?.classList.add('hidden');
+    if (deleteConfirmBtn) {
+      deleteConfirmBtn.disabled = false;
+      deleteConfirmBtn.textContent = 'Yes, delete';
+    }
+    deleteModal.classList.remove('hidden');
+    deleteModal.classList.add('flex');
+    deleteCancelBtn?.focus();
+  }
+
+  function closeDeleteModal() {
+    if (!deleteModal) return;
+    pendingDeleteId = null;
+    deleteModal.classList.add('hidden');
+    deleteModal.classList.remove('flex');
+    if (lastFocusedBeforeModal && typeof lastFocusedBeforeModal.focus === 'function') {
+      lastFocusedBeforeModal.focus();
+    }
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteId || !deleteConfirmBtn) return;
+
+    const id = pendingDeleteId;
+    deleteConfirmBtn.disabled = true;
+    deleteConfirmBtn.textContent = 'Deleting…';
+
+    try {
+      const response = await fetch(`/api/history/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+        headers: { Accept: 'application/json' },
+      });
+      const data = await response.json().catch(() => null);
+
+      // 404 means it is already gone; the list is refreshed either way.
+      if (!response.ok && response.status !== 404) {
+        throw new Error(data?.error || 'Could not delete this analysis.');
+      }
+
+      historyItems = historyItems.filter((item) => item.id !== id);
+      renderHistory();
+      closeDeleteModal();
+      loadHistory({ silent: true });
+    } catch (error) {
+      deleteConfirmBtn.disabled = false;
+      deleteConfirmBtn.textContent = 'Yes, delete';
+      if (deleteErrorEl) {
+        deleteErrorEl.textContent = error instanceof Error ? error.message : 'Could not delete this analysis.';
+        deleteErrorEl.classList.remove('hidden');
+      }
+    }
+  }
+
+  historyListEl?.addEventListener('click', (event) => {
+    const viewBtn = event.target.closest('[data-history-view]');
+    if (viewBtn) {
+      viewHistoryItem(viewBtn.getAttribute('data-history-view'), viewBtn);
+      return;
+    }
+
+    const deleteBtn = event.target.closest('[data-history-delete]');
+    if (deleteBtn) {
+      openDeleteModal(deleteBtn.getAttribute('data-history-delete'), deleteBtn.getAttribute('data-name'));
+    }
+  });
+
+  deleteCancelBtn?.addEventListener('click', closeDeleteModal);
+  $('history-delete-backdrop')?.addEventListener('click', closeDeleteModal);
+  deleteConfirmBtn?.addEventListener('click', confirmDelete);
+  $('history-back-btn')?.addEventListener('click', () => switchSection('history'));
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && pendingDeleteId) closeDeleteModal();
+  });
+
+  // ---------------------------------------------------------
   // INITIALIZE
   // ---------------------------------------------------------
 
   switchSection(activeSection);
   updateJdCounter();
+
+  // Deep link from the Profile page: /dashboard?section=history&view=<id>
+  const deepLinkedScanId = new URLSearchParams(window.location.search).get('view');
+  if (deepLinkedScanId) viewHistoryItem(deepLinkedScanId, null);
 })();

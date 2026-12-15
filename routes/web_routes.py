@@ -11,7 +11,7 @@ from services.history_service import get_user_history
 
 web_bp = Blueprint("web", __name__)
 
-VALID_SECTIONS = {"dashboard", "scanner", "results", "how-it-works", "about"}
+VALID_SECTIONS = {"dashboard", "scanner", "results", "history", "how-it-works", "about"}
 
 INCLUDED_ROOT_FILES = {
     "app.py",
@@ -59,8 +59,8 @@ def profile():
 @web_bp.get("/history")
 @login_required
 def history():
-    """Kept for backward compatibility: history now lives on the profile page."""
-    return redirect(url_for("web.profile"))
+    """Open the History section of the dashboard."""
+    return redirect(url_for("web.dashboard", section="history"))
 
 
 @web_bp.get("/download-project")

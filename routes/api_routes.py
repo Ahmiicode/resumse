@@ -12,7 +12,12 @@ from services.document_parser import (
     DocumentParseError,
     extract_text_from_bytes,
 )
-from services.history_service import save_scan
+from services.history_service import (
+    delete_user_scan,
+    get_user_scan_result,
+    list_user_history,
+    save_scan,
+)
 from services.matcher_service import analyze_resume_against_job
 
 
@@ -134,3 +139,47 @@ def analyze_resume():
         current_app.logger.warning("Could not save scan history for user %s", session.get("user_id"))
 
     return jsonify(result), 200
+
+
+# ---------------------------------------------------------------------------
+# History (last 5 analyses, private to the logged-in user)
+# ---------------------------------------------------------------------------
+
+@api_bp.get("/history")
+@login_required
+def history_list():
+    """List the logged-in user's saved analyses, newest first (max 5)."""
+    try:
+        items = list_user_history(session["user_id"])
+    except Exception:
+        current_app.logger.exception("Could not load history for user %s", session.get("user_id"))
+        return jsonify({"error": "Could not load your history right now."}), 500
+    return jsonify({"items": items, "limit": 5}), 200
+
+
+@api_bp.get("/history/<scan_id>")
+@login_required
+def history_detail(scan_id: str):
+    """Return the complete original analysis of one of the user's own scans."""
+    try:
+        result = get_user_scan_result(session["user_id"], scan_id)
+    except Exception:
+        current_app.logger.exception("Could not load history item for user %s", session.get("user_id"))
+        return jsonify({"error": "Could not load this analysis right now."}), 500
+    if result is None:
+        return jsonify({"error": "This analysis was not found."}), 404
+    return jsonify(result), 200
+
+
+@api_bp.delete("/history/<scan_id>")
+@login_required
+def history_delete(scan_id: str):
+    """Permanently delete one of the user's own saved analyses."""
+    try:
+        removed = delete_user_scan(session["user_id"], scan_id)
+    except Exception:
+        current_app.logger.exception("Could not delete history item for user %s", session.get("user_id"))
+        return jsonify({"error": "Could not delete this analysis right now."}), 500
+    if not removed:
+        return jsonify({"error": "This analysis was not found."}), 404
+    return jsonify({"deleted": True, "id": scan_id}), 200

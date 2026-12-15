@@ -69,6 +69,15 @@
           <span id="sidebar-results-ready" class="sidebar-badge hidden text-[11px] font-medium text-white/85">Ready</span>
         </button>
 
+        <button type="button" data-nav="history" class="sidebar-nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-all cursor-pointer whitespace-nowrap text-white/75 hover:text-white hover:bg-white/10">
+          <span class="flex items-center gap-3 min-w-0">
+            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path>
+            </svg>
+            <span class="sidebar-label truncate">History</span>
+          </span>
+        </button>
+
         <button type="button" data-nav="how-it-works" class="sidebar-nav-btn w-full flex items-center justify-between px-3.5 py-3 rounded-xl text-sm font-medium transition-all cursor-pointer whitespace-nowrap text-white/75 hover:text-white hover:bg-white/10">
           <span class="flex items-center gap-3 min-w-0">
             <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -162,6 +171,7 @@
         <button type="button" data-nav="dashboard" class="mobile-nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 cursor-pointer">Dashboard</button>
         <button type="button" data-nav="scanner" class="mobile-nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 cursor-pointer">Resume Scanner</button>
         <button type="button" data-nav="results" class="mobile-nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 cursor-pointer">Analysis Results</button>
+        <button type="button" data-nav="history" class="mobile-nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 cursor-pointer">History</button>
         <button type="button" data-nav="how-it-works" class="mobile-nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 cursor-pointer">How It Works</button>
         <button type="button" data-nav="about" class="mobile-nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10 cursor-pointer">About</button>
         <a href="/profile" class="block w-full px-3.5 py-3 rounded-xl text-sm font-medium text-white/75 hover:text-white hover:bg-white/10">Profile</a>
@@ -590,6 +600,18 @@
           </div>
         </div>
 
+        <!-- Shown only while viewing a saved analysis from History -->
+        <div id="history-view-banner" class="hidden rounded-2xl border border-[#E2DAFC] bg-[#F3F0FF] px-5 py-3.5 flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-[#19134F]">
+            <span class="font-semibold text-[#5421D6]">Saved analysis</span>
+            <span class="text-[#5B5872]"> &mdash; you are viewing a record from your History.</span>
+          </p>
+          <button type="button" id="history-back-btn" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-[#DCD5F2] text-xs sm:text-sm font-semibold text-[#5421D6] hover:bg-[#EDE8FF] transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"></path><path d="m12 19-7-7 7-7"></path></svg>
+            <span>Back to History</span>
+          </button>
+        </div>
+
         <!-- Populated Results -->
         <div id="results-populated-state" class="hidden space-y-6">
           <!-- Top Matching Score Card -->
@@ -748,6 +770,42 @@
         </div>
       </section>
 
+      <!-- SECTION: HISTORY (last 5 analyses) -->
+      <section id="section-history" class="hidden space-y-6">
+        <div class="rounded-2xl bg-gradient-to-br from-[#19134F] via-[#271C74] to-[#5421D6] text-white p-6 sm:p-7 shadow-[0_12px_32px_rgba(25,19,79,0.16)] flex flex-wrap items-center justify-between gap-4">
+          <div class="max-w-2xl space-y-1.5">
+            <p class="text-xs sm:text-sm font-semibold text-[#C4B5FD]">Your Saved Analyses</p>
+            <h2 class="font-display text-xl sm:text-2xl font-extrabold tracking-tight">Analysis History</h2>
+            <p class="text-sm text-white/80 leading-relaxed">
+              Your 5 most recent resume analyses are saved to your account. When a new one is saved,
+              the oldest record is removed automatically.
+            </p>
+          </div>
+          <span id="history-count-badge" class="inline-flex items-center px-3.5 py-1.5 rounded-full bg-white/15 text-xs font-semibold text-white tabular-nums">0 / 5 saved</span>
+        </div>
+
+        <div id="history-error" role="alert" class="hidden rounded-xl bg-[#FEF2F2] border border-[#FECACA] px-4 py-3.5 text-sm text-[#B91C1C]"></div>
+
+        <div id="history-loading" class="rounded-2xl bg-white border border-[#E9E5F2] p-8 text-center text-sm text-[#77758C]">Loading your history…</div>
+
+        <div id="history-empty" class="hidden rounded-2xl bg-white border border-[#E9E5F2] p-8 sm:p-12 text-center">
+          <div class="max-w-md mx-auto space-y-4">
+            <div class="w-14 h-14 rounded-2xl bg-[#F3F0FF] text-[#5421D6] flex items-center justify-center mx-auto">
+              <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path>
+              </svg>
+            </div>
+            <h2 class="font-display text-2xl font-bold text-[#17152F]">No History Yet</h2>
+            <p class="text-sm text-[#77758C] leading-relaxed">Every resume you analyze will appear here so you can reopen the full results later.</p>
+            <button type="button" data-go-scanner class="mt-2 inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#5421D6] to-[#7652EA] text-white text-sm font-semibold shadow-sm hover:brightness-105 transition-all cursor-pointer">
+              <span>Analyze a Resume</span>
+            </button>
+          </div>
+        </div>
+
+        <ul id="history-list" class="hidden space-y-4" aria-label="Saved analyses"></ul>
+      </section>
+
       <!-- SECTION 4: HOW IT WORKS -->
       <section id="section-how-it-works" class="hidden space-y-6">
         <div class="rounded-2xl bg-gradient-to-br from-[#19134F] via-[#271C74] to-[#5421D6] text-white p-6 sm:p-8 shadow-[0_12px_32px_rgba(25,19,79,0.16)]">
@@ -876,6 +934,32 @@
         </div>
       </section>
     </main>
+  </div>
+</div>
+
+<!-- Delete confirmation modal (History) -->
+<div id="history-delete-modal" class="hidden fixed inset-0 z-[60] items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="history-delete-title">
+  <div id="history-delete-backdrop" class="absolute inset-0 bg-[#19134F]/55 backdrop-blur-xs"></div>
+  <div class="relative w-full max-w-md rounded-2xl bg-white border border-[#E9E5F2] p-6 shadow-[0_24px_60px_rgba(25,19,79,0.30)]">
+    <div class="flex items-start gap-4">
+      <span class="w-11 h-11 rounded-xl bg-[#FEF2F2] text-[#DC2626] flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+        </svg>
+      </span>
+      <div class="min-w-0">
+        <h3 id="history-delete-title" class="font-display text-lg font-bold text-[#17152F]">Delete this analysis?</h3>
+        <p class="mt-1.5 text-sm text-[#5B5872] leading-relaxed">
+          <span id="history-delete-name" class="font-semibold text-[#17152F] break-all"></span>
+          will be permanently deleted from your history. This cannot be undone.
+        </p>
+      </div>
+    </div>
+    <p id="history-delete-error" class="hidden mt-4 text-sm text-[#B91C1C]"></p>
+    <div class="mt-6 flex flex-col-reverse sm:flex-row sm:justify-end gap-3">
+      <button type="button" id="history-delete-cancel" class="px-5 py-2.5 rounded-xl border border-[#DCD5F2] bg-white text-sm font-semibold text-[#19134F] hover:bg-[#F3F0FF] transition-colors cursor-pointer">Cancel</button>
+      <button type="button" id="history-delete-confirm" class="px-5 py-2.5 rounded-xl bg-[#DC2626] text-white text-sm font-semibold shadow-sm hover:bg-[#B91C1C] disabled:opacity-60 disabled:cursor-wait transition-colors cursor-pointer">Yes, delete</button>
+    </div>
   </div>
 </div>
 {% endblock %}
